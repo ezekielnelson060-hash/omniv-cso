@@ -21,6 +21,11 @@ import { readInterests } from "@/lib/discovery/interests";
 import { rankPublications } from "@/lib/discovery/rank";
 import { RisingNow } from "@/components/discovery/rising-now";
 import { humanizeTopic } from "@/lib/discovery/rising-topics";
+import {
+  readActiveAccount,
+  onAccountSwitch,
+} from "@/lib/discovery/active-account";
+import { entityMedia } from "@/lib/discovery/entity-media";
 
 type Props = {
   publications: Publication[];
@@ -43,6 +48,12 @@ function greeting() {
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
+}
+
+function firstToken(name: string | null | undefined): string | null {
+  const s = (name || "").trim();
+  if (!s) return null;
+  return s.split(/\s+/)[0] || s;
 }
 
 function readMins(pub: Publication) {
@@ -72,15 +83,15 @@ function StreamFeedback({ pub }: { pub: Publication }) {
   }, [tick]);
   const reason = recommendationReason(pub, "for-you", interests);
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
       {reason ? (
         <RecommendationReason reason={reason} />
       ) : (
-        <span className="text-[12px] font-medium text-zinc-400">
+        <span className="text-[11px] font-medium text-zinc-500">
           Why am I seeing this?
         </span>
       )}
-      <span className="text-[12px] text-zinc-600" aria-hidden>
+      <span className="text-[11px] text-zinc-700" aria-hidden>
         ·
       </span>
       <button
@@ -89,11 +100,11 @@ function StreamFeedback({ pub }: { pub: Publication }) {
           moreLikeThis(pub);
           setTick((n) => n + 1);
         }}
-        className="text-[12px] font-medium text-zinc-400 hover:text-omniv-gold"
+        className="text-[11px] font-medium text-zinc-400 hover:text-omniv-gold"
       >
         More like this
       </button>
-      <span className="text-[12px] text-zinc-600" aria-hidden>
+      <span className="text-[11px] text-zinc-700" aria-hidden>
         ·
       </span>
       <button
@@ -102,7 +113,7 @@ function StreamFeedback({ pub }: { pub: Publication }) {
           lessLikeThis(pub);
           setTick((n) => n + 1);
         }}
-        className="text-[12px] font-medium text-zinc-500 hover:text-zinc-300"
+        className="text-[11px] font-medium text-zinc-500 hover:text-zinc-300"
       >
         Less
       </button>
@@ -113,9 +124,25 @@ function StreamFeedback({ pub }: { pub: Publication }) {
 export function HomeDiscoverySurface({ publications, firstName }: Props) {
   const [salt, setSalt] = useState(0);
   const [followSlugs, setFollowSlugs] = useState<string[]>([]);
+  const [displayName, setDisplayName] = useState<string | null>(
+    firstName?.trim() || null
+  );
 
   useEffect(() => {
     setSalt(Date.now() % 997);
+
+    const applyName = () => {
+      const active = readActiveAccount();
+      const fromActive = firstToken(active?.name);
+      if (fromActive) {
+        setDisplayName(fromActive);
+        return;
+      }
+      setDisplayName(firstName?.trim() || null);
+    };
+    applyName();
+    const off = onAccountSwitch(() => applyName());
+
     (async () => {
       try {
         const res = await fetch("/api/discovery/follow");
@@ -133,7 +160,9 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
         /* guest */
       }
     })();
-  }, []);
+
+    return off;
+  }, [firstName]);
 
   const interests = useMemo(() => {
     try {
@@ -209,19 +238,18 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
     });
   }, [pool, followSlugs]);
 
-  const name = firstName?.trim() || null;
   const featuredCover = featured
     ? featured.coverUrl || coverFor(featured.slug) || ""
     : "";
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-7">
       <div>
         <p className="text-[15px] text-zinc-400">
           {greeting()}
-          {name ? (
+          {displayName ? (
             <>
-              , <span className="text-white">{name}</span>.
+              , <span className="text-white">{displayName}</span>.
             </>
           ) : (
             "."
@@ -236,23 +264,25 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
         <div className="mt-1 h-px w-full bg-white/[0.06]" />
 
         {featured && (
-          <div className="mt-4 space-y-4">
-            <Link
-              href={`/explore?interest=${encodeURIComponent(threadTopic)}`}
-              className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[12px] font-medium text-zinc-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-white"
-            >
-              {threadTopic}
-              <span className="text-zinc-500">→</span>
-            </Link>
-            <p className="text-[12px] text-zinc-500">
-              {Math.min(pool.length, 12)} things worth knowing
-            </p>
+          <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/explore?interest=${encodeURIComponent(threadTopic)}`}
+                className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 text-[12px] font-medium text-zinc-200 ring-1 ring-white/[0.08] transition hover:bg-white/[0.08] hover:text-white"
+              >
+                {threadTopic}
+                <span className="text-zinc-500">→</span>
+              </Link>
+              <p className="text-[12px] text-zinc-500">
+                {Math.min(pool.length, 12)} things worth knowing
+              </p>
+            </div>
 
             <Link
               href={publicationPath(featured)}
               className="group block overflow-hidden rounded-2xl bg-[#0c0c0c] ring-1 ring-white/[0.07] transition hover:ring-omniv-gold/30"
             >
-              <div className="relative aspect-[16/10] overflow-hidden">
+              <div className="relative aspect-[16/9] max-h-[220px] overflow-hidden sm:max-h-[260px]">
                 {featuredCover ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -261,21 +291,22 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                   />
                 ) : (
-                  <div className="h-full w-full bg-gradient-to-br from-zinc-800 to-zinc-950" />
+                  <div className="h-full w-full bg-gradient-to-br from-zinc-700 via-zinc-900 to-black" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4">
-                  <h2 className="text-[18px] font-semibold leading-snug text-white md:text-[20px]">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-white/80">
+                    {PUBLICATION_LABELS[featured.type] || featured.type}
+                  </p>
+                  <h2 className="mt-1 text-[17px] font-semibold leading-snug text-white sm:text-[19px]">
                     {featured.title}
                   </h2>
-                  <p className="mt-2 text-[12px] text-zinc-300">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-zinc-300">
                     <span className="font-semibold text-white">
                       {featured.publisherName || "Publisher"}
                     </span>
-                    {" · "}
-                    {PUBLICATION_LABELS[featured.type] || featured.type}
-                    {" · "}
-                    {readMins(featured)}
+                    <span className="text-zinc-500">·</span>
+                    <span>{readMins(featured)}</span>
                   </p>
                 </div>
               </div>
@@ -292,21 +323,43 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
             {threadTopic}
           </p>
           <div className="mt-1 h-px w-full bg-white/[0.06]" />
-          <div className="mt-4 space-y-3">
-            {threadPubs.slice(0, 2).map((p) => (
-              <Link
-                key={p.id}
-                href={publicationPath(p)}
-                className="block rounded-2xl bg-white/[0.03] px-4 py-3.5 ring-1 ring-white/[0.06] transition hover:bg-white/[0.05]"
-              >
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                  {PUBLICATION_LABELS[p.type] || p.type}
-                </p>
-                <p className="mt-1 text-[15px] font-medium leading-snug text-white">
-                  {p.title}
-                </p>
-              </Link>
-            ))}
+          <div className="mt-3 space-y-2">
+            {threadPubs.slice(0, 3).map((p) => {
+              const thumb =
+                (p as Publication & { coverUrl?: string }).coverUrl ||
+                coverFor(p.slug);
+              return (
+                <Link
+                  key={p.id}
+                  href={publicationPath(p)}
+                  className="flex items-center gap-3 rounded-2xl bg-white/[0.03] p-2.5 ring-1 ring-white/[0.06] transition hover:bg-white/[0.05]"
+                >
+                  <div className="relative h-14 w-[4.5rem] shrink-0 overflow-hidden rounded-xl bg-zinc-900">
+                    {thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumb}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-gradient-to-br from-zinc-700 to-zinc-950" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                      {PUBLICATION_LABELS[p.type] || p.type}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[14px] font-medium leading-snug text-white">
+                      {p.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                      {p.publisherName || "Publisher"}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
@@ -316,19 +369,40 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
           Then there's this
         </p>
         <div className="mt-1 h-px w-full bg-white/[0.06]" />
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
-          {thenEntities.map((e) => (
-            <Link
-              key={e.id}
-              href={entityPath(e)}
-              className="flex flex-col rounded-2xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]"
-            >
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                {e.type}
-              </span>
-              <span className="mt-1.5 text-[14px] font-medium text-white">{e.name}</span>
-            </Link>
-          ))}
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          {thenEntities.map((e) => {
+            const { avatarUrl } = entityMedia(e);
+            return (
+              <Link
+                key={e.id}
+                href={entityPath(e)}
+                className="flex items-center gap-2.5 rounded-2xl bg-white/[0.03] p-2.5 ring-1 ring-white/[0.06] transition hover:bg-white/[0.05]"
+              >
+                <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-zinc-800 ring-1 ring-white/10">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-[13px] font-semibold text-omniv-gold">
+                      {e.name.charAt(0)}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                    {e.type}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] font-medium text-white">
+                    {e.name}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -340,7 +414,7 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
             From people you follow
           </p>
           <div className="mt-1 h-px w-full bg-white/[0.06]" />
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-3">
             {followedPubs.slice(0, 4).map((p) => (
               <div key={`f-${p.id}`}>
                 <PublicationCard pub={p} />
@@ -363,13 +437,13 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
               <StreamFeedback pub={p} />
             </div>
           ))}
-          <div className="mt-6 rounded-2xl bg-white/[0.03] px-5 py-8 text-center ring-1 ring-white/[0.06]">
+          <div className="mt-4 rounded-2xl bg-white/[0.03] px-5 py-7 text-center ring-1 ring-white/[0.06]">
             <p className="text-[15px] font-medium text-white">
               Looking for something specific?
             </p>
             <Link
               href="/explore"
-              className="mt-5 inline-flex h-11 items-center rounded-full bg-omniv-gold px-6 text-[14px] font-semibold text-black"
+              className="mt-4 inline-flex h-11 items-center rounded-full bg-omniv-gold px-6 text-[14px] font-semibold text-black"
             >
               Open Explore
             </Link>
