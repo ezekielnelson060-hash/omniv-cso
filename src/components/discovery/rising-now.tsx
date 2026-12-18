@@ -16,18 +16,6 @@ type Props = {
   publications?: Publication[];
 };
 
-function formatUpdated(iso: string | null): string | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return null;
-  const mins = Math.max(0, Math.round((Date.now() - t) / 60_000));
-  if (mins < 1) return "Just updated";
-  if (mins < 60) return `Updated ${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `Updated ${hrs}h ago`;
-  return "Updated today";
-}
-
 /** When scores are nearly flat, rotate order by hour so the list doesn't feel frozen. */
 function rotateIfFlat(topics: RisingTopic[]): RisingTopic[] {
   if (topics.length < 3) return topics;
@@ -38,15 +26,23 @@ function rotateIfFlat(topics: RisingTopic[]): RisingTopic[] {
   const hour = new Date().getHours();
   const shift = hour % topics.length;
   if (shift === 0) return topics;
-  return [...topics.slice(shift), ...topics.slice(0, shift)].map((t, i, arr) => ({
-    ...t,
-    momentum: Math.max(0.12, 1 - i / Math.max(1, arr.length - 1) * 0.75),
-  }));
+  return [...topics.slice(shift), ...topics.slice(0, shift)];
+}
+
+/** Short social context — network language, not dashboard metrics. */
+function contextLine(t: RisingTopic, index: number): string {
+  if (t.source === "signals" || t.source === "mixed") {
+    if (index === 0) return "People are opening this right now";
+    if (index < 3) return "Getting more opens and saves";
+    return "Circulating on Omniv";
+  }
+  if (index === 0) return "Trending across the network";
+  if (index < 3) return "Rising in discovery";
+  return "Showing up more in the feed";
 }
 
 export function RisingNow({ publications = [] }: Props) {
   const [topics, setTopics] = useState<RisingTopic[] | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     function fromLocal(): RisingTopic[] {
@@ -91,9 +87,6 @@ export function RisingNow({ publications = [] }: Props) {
         : [];
       if (apiTopics.length >= 2) {
         setTopics(rotateIfFlat(apiTopics));
-        setUpdatedAt(
-          typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString()
-        );
         return;
       }
     } catch {
@@ -102,7 +95,6 @@ export function RisingNow({ publications = [] }: Props) {
 
     const local = fromLocal();
     setTopics(shouldShowRising(local) ? rotateIfFlat(local) : []);
-    setUpdatedAt(new Date().toISOString());
   }, [publications]);
 
   useEffect(() => {
@@ -123,15 +115,12 @@ export function RisingNow({ publications = [] }: Props) {
   if (topics === null) {
     return (
       <section aria-busy="true">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          Rising now
-        </p>
-        <div className="mt-1 h-px w-full bg-white/[0.06]" />
-        <ul className="mt-3 space-y-2">
+        <p className="text-[13px] font-semibold text-white">Trending on Omniv</p>
+        <ul className="mt-3 space-y-3">
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="h-9 animate-pulse rounded-xl bg-white/[0.04]"
+              className="h-11 animate-pulse rounded-lg bg-white/[0.04]"
             />
           ))}
         </ul>
@@ -141,64 +130,40 @@ export function RisingNow({ publications = [] }: Props) {
 
   if (!topics.length) return null;
 
-  const updatedLabel = formatUpdated(updatedAt);
-
   return (
     <section>
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-baseline justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-            Rising now
-          </p>
-          <p className="mt-0.5 text-[12px] text-zinc-600">
-            Topics gaining attention
-            {updatedLabel ? (
-              <span className="text-zinc-600"> · {updatedLabel}</span>
-            ) : null}
+          <p className="text-[15px] font-semibold text-white">Trending on Omniv</p>
+          <p className="mt-0.5 text-[12px] text-zinc-500">
+            What people are exploring right now
           </p>
         </div>
         <Link
           href="/explore"
-          className="shrink-0 text-[12px] font-medium text-omniv-gold"
+          className="shrink-0 text-[13px] font-medium text-omniv-gold"
         >
-          Explore
+          Show more
         </Link>
       </div>
-      <div className="mt-1.5 h-px w-full bg-white/[0.06]" />
 
-      <ol className="mt-2.5 space-y-0.5">
+      <ol className="mt-3">
         {topics.map((t, i) => (
           <li key={t.key}>
             <Link
               href={`/explore?interest=${encodeURIComponent(t.label)}`}
-              className="group flex items-center gap-3 rounded-xl px-1.5 py-2 transition hover:bg-white/[0.04]"
+              className="group flex gap-3 rounded-xl px-1 py-2.5 transition hover:bg-white/[0.03]"
             >
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                  i === 0
-                    ? "bg-omniv-gold text-black"
-                    : i < 3
-                      ? "bg-white/[0.08] text-white"
-                      : "bg-transparent text-zinc-600"
-                }`}
-              >
+              <span className="w-4 shrink-0 pt-0.5 text-[13px] font-semibold tabular-nums text-zinc-500">
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-medium text-zinc-100 group-hover:text-white">
+                <span className="block text-[11px] text-zinc-500">
+                  {contextLine(t, i)}
+                </span>
+                <span className="mt-0.5 block truncate text-[15px] font-semibold leading-snug text-zinc-100 group-hover:text-white">
                   {t.label || humanizeTopic(t.key)}
                 </span>
-                <span className="mt-1 flex h-1 max-w-[120px] overflow-hidden rounded-full bg-white/[0.06]">
-                  <span
-                    className="h-full rounded-full bg-omniv-gold/70 transition-all duration-500"
-                    style={{
-                      width: `${Math.round(t.momentum * 100)}%`,
-                    }}
-                  />
-                </span>
-              </span>
-              <span className="shrink-0 text-[11px] text-zinc-600 group-hover:text-zinc-400">
-                →
               </span>
             </Link>
           </li>
