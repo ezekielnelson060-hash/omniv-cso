@@ -115,7 +115,7 @@ export function RisingNow({ publications = [] }: Props) {
   if (topics === null) {
     return (
       <section aria-busy="true">
-        <p className="text-[13px] font-semibold text-white">Trending on Omniv</p>
+        <p className="text-[15px] font-semibold text-white">Trending on Omniv</p>
         <ul className="mt-3 space-y-3">
           {[0, 1, 2].map((i) => (
             <li
@@ -132,19 +132,11 @@ export function RisingNow({ publications = [] }: Props) {
 
   return (
     <section>
-      <div className="flex items-baseline justify-between gap-3">
-        <div>
-          <p className="text-[15px] font-semibold text-white">Trending on Omniv</p>
-          <p className="mt-0.5 text-[12px] text-zinc-500">
-            What people are exploring right now
-          </p>
-        </div>
-        <Link
-          href="/explore"
-          className="shrink-0 text-[13px] font-medium text-omniv-gold"
-        >
-          Show more
-        </Link>
+      <div>
+        <p className="text-[15px] font-semibold text-white">Trending on Omniv</p>
+        <p className="mt-0.5 text-[12px] text-zinc-500">
+          What people are exploring right now
+        </p>
       </div>
 
       <ol className="mt-3">
