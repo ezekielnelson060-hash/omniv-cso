@@ -9,6 +9,7 @@ import { NotificationBell } from "@/components/discovery/notification-bell";
 import { RotatingSearch } from "@/components/discovery/rotating-search";
 import { SearchSignal } from "@/components/discovery/search-signal";
 import { FollowButton } from "@/components/discovery/follow-button";
+import { RisingNow } from "@/components/discovery/rising-now";
 import { listLivePublications, listDiscoveryEntities } from "@/lib/discovery/db";
 import { SEED_ENTITIES } from "@/lib/discovery/seed";
 import { searchDiscovery } from "@/lib/discovery/search";
@@ -137,6 +138,7 @@ export default async function ExplorePage({ searchParams }: Props) {
       ) : (
         <DiscoverySections
           publications={filtered}
+          allPublications={publications}
           entities={entities}
           typeFilter={type}
           rediscover={rediscover}
@@ -243,6 +245,7 @@ function EntityAvatar({
 
 function DiscoverySections({
   publications,
+  allPublications,
   entities,
   typeFilter,
   rediscover,
@@ -250,6 +253,7 @@ function DiscoverySections({
   interestsCtx,
 }: {
   publications: Publication[];
+  allPublications: Publication[];
   entities: DiscoveryEntity[];
   typeFilter?: string;
   rediscover: Publication[];
@@ -296,6 +300,9 @@ function DiscoverySections({
 
   return (
     <div className="space-y-10">
+      {/* Trends belong here — network discovery, not the home feed */}
+      <RisingNow publications={allPublications} />
+
       <section>
         <h2 className="text-[13px] font-semibold uppercase tracking-wide text-zinc-500">
           Topics
