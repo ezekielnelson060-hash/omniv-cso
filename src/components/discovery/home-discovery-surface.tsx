@@ -19,7 +19,6 @@ import {
 } from "@/lib/discovery/recommend";
 import { readInterests } from "@/lib/discovery/interests";
 import { rankPublications } from "@/lib/discovery/rank";
-import { RisingNow } from "@/components/discovery/rising-now";
 import { humanizeTopic } from "@/lib/discovery/rising-topics";
 import {
   readActiveAccount,
@@ -405,8 +404,6 @@ export function HomeDiscoverySurface({ publications, firstName }: Props) {
           })}
         </div>
       </section>
-
-      <RisingNow publications={pool} />
 
       {followedPubs.length > 0 && (
         <section>
